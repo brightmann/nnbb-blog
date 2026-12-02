@@ -12,6 +12,8 @@ export const PATHS = {
   RESOURCES: "/resources",
 };
 
+export const POSTS_PER_PAGE = 5;
+
 export const NAVBAR_ITEMS: NavItemPops[] = [
   {
     href: PATHS.HOME,
