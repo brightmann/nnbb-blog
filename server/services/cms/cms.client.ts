@@ -152,10 +152,11 @@ class ServerSideCmsClient {
 
     if (isNonEmptyNonPartialNotionResponse(results)) {
       const entries: Record<string, NotionDatabaseProperty>[] = results.map(
-        ({ id, properties }) => {
+        ({ id, properties, created_time }) => {
           return {
             ...formatNotionPageAttributes(properties),
             id,
+            created: created_time,
           };
         }
       );
