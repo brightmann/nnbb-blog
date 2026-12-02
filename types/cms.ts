@@ -8,6 +8,7 @@ export type Article = {
   summary: string;
   tags: Tag[];
   published: string;
+  created: string;
 };
 
 export type JournalEntry = {
