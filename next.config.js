@@ -5,6 +5,7 @@ const nextConfig = {
   swcMinify: true,
   staticPageGenerationTimeout: 120,
   output: "export",
+  basePath: process.env.GITHUB_PAGES ? "/nnbb-blog" : "",
   images: { unoptimized: true },
   experimental: {
     appDir: true,
