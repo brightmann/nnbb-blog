@@ -18,7 +18,11 @@ export default async function Home() {
       isArticle
     )
   )
-    .sort((a, b) => b.published.localeCompare(a.published))
+    .sort(
+      (a, b) =>
+        b.published.localeCompare(a.published) ||
+        b.created.localeCompare(a.created)
+    )
     .slice(0, 3);
 
   return (
