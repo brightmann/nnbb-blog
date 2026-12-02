@@ -21,7 +21,8 @@ export const isArticle = (obj: {
     typeof obj.title === "string" &&
     typeof obj.summary === "string" &&
     Array.isArray(obj.tags) &&
-    typeof obj.published === "string"
+    typeof obj.published === "string" &&
+    typeof obj.created === "string"
   );
 };
 
