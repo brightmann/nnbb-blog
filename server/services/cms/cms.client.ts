@@ -28,20 +28,17 @@ async function notionV3(endpoint: string, body: unknown): Promise<any> {
 
 function getContentBlockIds(recordMap: any): string[] {
   return Object.keys(recordMap.block ?? {}).flatMap((key) => {
-    const value = recordMap.block[key]?.value;
+    let value = recordMap.block[key]?.value;
+    while (value?.value) value = value.value;
     return Array.isArray(value?.content) ? value.content : [];
   });
 }
 
 async function getPublicRecordMap(pageId: string): Promise<ExtendedRecordMap> {
-  const chunk = await notionV3("loadPageChunk", {
-    pageId,
-    limit: 100,
-    cursor: { stack: [] },
-    chunkNumber: 0,
-    verticalColumns: false,
-  });
-
+  // loadPageChunk returns records one chunk at a time; follow the cursor so
+  // long articles are not truncated to the first chunk.
+  let cursor: { stack: unknown[] } = { stack: [] };
+  let chunkNumber = 0;
   const recordMap: any = {
     block: {},
     collection: {},
@@ -49,23 +46,29 @@ async function getPublicRecordMap(pageId: string): Promise<ExtendedRecordMap> {
     collection_query: {},
     notion_user: {},
     signed_urls: {},
-    ...(chunk?.recordMap ?? {}),
   };
+
+  do {
+    const chunk = await notionV3("loadPageChunk", {
+      pageId,
+      limit: 100,
+      cursor,
+      chunkNumber,
+      verticalColumns: false,
+    });
+    const chunkRecordMap = chunk?.recordMap ?? {};
+    for (const table of ["block", "collection", "collection_view", "notion_user"]) {
+      recordMap[table] = { ...recordMap[table], ...(chunkRecordMap[table] ?? {}) };
+    }
+    cursor = chunk?.cursor ?? { stack: [] };
+    chunkNumber += 1;
+  } while (cursor.stack.length > 0 && chunkNumber < 50);
+
   if (!recordMap.block?.[pageId] && !Object.keys(recordMap.block).length) {
     throw new Error(`Notion page not found "${pageId}"`);
   }
 
-  // Newer v3 responses wrap each record as { spaceId, value: { value: Block } };
-  // react-notion-x expects { role, value: Block }.
-  for (const table of ["block", "collection", "collection_view", "notion_user"]) {
-    const entries = recordMap[table] ?? {};
-    for (const key of Object.keys(entries)) {
-      const entry = entries[key];
-      while (entry?.value?.value) entry.value = entry.value.value;
-      if (entry && !entry.role) entry.role = "reader";
-    }
-  }
-
+  // Backfill any blocks the chunks referenced but did not include.
   for (;;) {
     const missing = getContentBlockIds(recordMap).filter(
       (id) => !recordMap.block[id]
@@ -76,7 +79,22 @@ async function getPublicRecordMap(pageId: string): Promise<ExtendedRecordMap> {
         .slice(0, 100)
         .map((id) => ({ table: "block", id, version: -1 })),
     });
-    recordMap.block = { ...recordMap.block, ...(more?.recordMap?.block ?? {}) };
+    const fetched = more?.recordMap?.block ?? {};
+    if (!Object.keys(fetched).length) break;
+    recordMap.block = { ...recordMap.block, ...fetched };
+  }
+
+  // Newer v3 responses wrap each record as { spaceId, value: { value: Block } };
+  // react-notion-x expects { role, value: Block }. This must run AFTER the
+  // backfill above: unwrapping before it left backfilled blocks wrapped, and
+  // the renderer stopped at the first wrapped block.
+  for (const table of ["block", "collection", "collection_view", "notion_user"]) {
+    const entries = recordMap[table] ?? {};
+    for (const key of Object.keys(entries)) {
+      const entry = entries[key];
+      while (entry?.value?.value) entry.value = entry.value.value;
+      if (entry && !entry.role) entry.role = "reader";
+    }
   }
 
   const fileRequests = Object.keys(recordMap.block).flatMap((key) => {
