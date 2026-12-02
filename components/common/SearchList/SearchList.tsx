@@ -5,6 +5,7 @@ import { SearchIcon } from "icons/search";
 
 interface SearchableListProps<T> {
   children?: ReactNode;
+  footer?: ReactNode;
   ListItem: FC<T>;
   fetchData: (query: string) => T[];
   keyExtractor: (element: T) => string;
@@ -13,6 +14,7 @@ interface SearchableListProps<T> {
 
 export const SearchList = <T,>({
   children,
+  footer,
   fetchData,
   keyExtractor,
   ListItem,
@@ -47,6 +49,7 @@ export const SearchList = <T,>({
           <ListItem key={keyExtractor(element)} {...element} />
         ))}
       </div>
+      {query.trim() === "" && footer}
     </div>
   );
 };
